@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SITTA UT - Modul Distribusi & Bahan Ajar</title>
+  
+  <!-- Vue 3 Global Build -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  
+  <!-- Styles / Assets -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <div id="app">
+    
+    <!-- TAMPILAN LOGIN -->
+    <login-form v-if="!isLoggedIn" :users="penggunaList" @login-success="handleLogin"></login-form>
+
+    <!-- TAMPILAN UTAMA APLIKASI -->
+    <div v-else>
+      <!-- Navbar Navigation -->
+      <nav class="navbar glass-panel">
+        <div class="nav-brand text-gradient">SITTA UT</div>
+        <div class="nav-links">
+          <a href="#" :class="{ active: currentTab === 'dashboard' }" @click.prevent="currentTab = 'dashboard'">Dashboard</a>
+          <a href="#" :class="{ active: currentTab === 'stok' }" @click.prevent="currentTab = 'stok'">Informasi Bahan Ajar</a>
+          <a href="#" :class="{ active: currentTab === 'tracking' }" @click.prevent="currentTab = 'tracking'">Tracking Pengiriman</a>
+          <a href="#" :class="{ active: currentTab === 'order' }" @click.prevent="currentTab = 'order'">Tambah DO Baru</a>
+          <a href="#" @click.prevent="handleLogout" style="color: var(--error-color)">Keluar</a>
+        </div>
+      </nav>
+
+      <!-- Main Dynamic Content Container -->
+      <main class="main-content container">
+        <div style="margin-bottom: 20px;">
+          <h1 style="font-size: 24px; font-weight: 600;">Selamat Datang, {{ currentUser.nama }}!</h1>
+        </div>
+        
+        <!-- v-show digunakan -->
+      <div v-show="currentTab === 'dashboard'">
+        <app-dashboard @change-tab="t => currentTab = t"></app-dashboard>
+      </div>
+
+      <div v-show="currentTab === 'stok'">
+        <div class="card">
+          <h2 style="margin-bottom: 20px;">Manajemen Stok Bahan Ajar</h2>
+          <ba-stock-table 
+            :stok-data="stok" 
+            :upbjj-list="upbjjList" 
+            :kategori-list="kategoriList" 
+            @add="handleAddStok" 
+            @update="handleUpdateStok" 
+            @delete-request="requestDeleteStok">
+          </ba-stock-table>
+        </div>
+      </div>
+
+      <div v-show="currentTab === 'tracking'">
+        <div class="card">
+          <h2 style="margin-bottom: 20px;">Lacak Status Pengiriman (DO)</h2>
+          <do-tracking :tracking-data="tracking"></do-tracking>
+        </div>
+      </div>
+
+      <div v-show="currentTab === 'order'">
+        <div class="card" style="max-width: 600px; margin: auto;">
+          <h2 style="margin-bottom: 20px;">Formulir Pemesanan Baru</h2>
+          <order-form 
+            :pengiriman-list="pengirimanList" 
+            :paket-list="paketList" 
+            :tracking-data="tracking"
+            @create-do="handleCreateDO">
+          </order-form>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Global Delete Confirmation Modal -->
+    <app-modal ref="deleteModal">
+      <template #header>Konfirmasi Penghapusan</template>
+      <template #body>
+        Apakah Anda yakin ingin menghapus data Bahan Ajar ini? <br>
+        Tindakan ini tidak dapat dibatalkan.
+      </template>
+    </app-modal>
+    
+    </div> 
+  </div>
+
+
+  <!-- =============================== TEMPLATES DIBAWAH APLIKASI =============================== -->
+
+  <!-- Template: Dashboard -->
+  <template id="tpl-dashboard">
+    <div class="dashboard-grid">
+      <div class="dash-card" @click="goTo('stok')">
+        <div class="icon-wrapper" style="background: rgba(99, 102, 241, 0.1); color: var(--primary-color)">
+          <!-- Icon SVG Buku (Mewakili Bahan Ajar) -->
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" /></svg>
+        </div>
+        <h3>Informasi Bahan Ajar</h3>
+        <p>Lihat dan kelola stok bahan ajar operasional secara mendetail.</p>
+      </div>
+
+      <div class="dash-card" @click="goTo('tracking')">
+        <div class="icon-wrapper" style="background: rgba(168, 85, 247, 0.1); color: var(--secondary-color)">
+          <!-- Icon SVG Pengiriman (Mewakili Tracking Ekspedisi) -->
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="16" height="13" x="4" y="8" rx="2" />
+            <path d="M4 8v-.5a2.5 2.5 0 0 1 2.5-2.5h11a2.5 2.5 0 0 1 2.5 2.5V8" />
+            <path d="M12 11v6" />
+            <path d="M8 14h8" />
+          </svg>
+        </div>
+        <h3>Tracking Pengiriman</h3>
+        <p>Lacak status pengiriman dan Detail ekspedisi untuk bahan ajar.</p>
+      </div>
+
+      <div class="dash-card" @click="goTo('order')">
+        <div class="icon-wrapper" style="background: rgba(34, 197, 94, 0.1); color: var(--success-color)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </div>
+        <h3>Tambah DO Baru</h3>
+        <p>Buat Delivery Order dan atur pengiriman paket.</p>
+      </div>
+    </div>
+  </template>
+
+  <!-- Template: Login Form -->
+  <template id="tpl-login">
+    <div class="login-container">
+      <div class="login-card glass-panel">
+        <h1 class="text-gradient">SITTA UT</h1>
+        <p>Layanan Mahasiswa dan Transaksi Bahan Ajar</p>
+        <form @submit.prevent="login">
+          <div class="form-group" style="text-align: left;">
+            <label for="email">Email</label>
+            <input type="email" id="email" v-model="email" placeholder="contoh: rina@ut.ac.id" required style="width: 100%;" />
+          </div>
+          <div class="form-group" style="text-align: left; margin-bottom: 20px;">
+            <label for="password">Password</label>
+            <input type="password" id="password" v-model="password" placeholder="contoh: rina123" required style="width: 100%;" />
+          </div>
+          <p v-if="errorMsg" style="color: var(--error-color); font-size: 13px; margin-bottom: 10px;">{{ errorMsg }}</p>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Masuk</button>
+        </form>
+        <div class="login-actions">
+          <button type="button" class="btn-link" @click="forgotPassword">Lupa Password?</button>
+          <button type="button" class="btn-link" @click="register">Belum Punya Akun?</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+
+  <!-- Template: Badge Status -->
+  <template id="tpl-badge">
+    <span :class="['badge', statusData.class]">
+      <i :class="statusData.icon"></i> {{ statusData.text }}
+    </span>
+  </template>
+
+  <!-- Template: Modal Box -->
+  <template id="tpl-modal">
+    <div class="modal-overlay" v-if="isOpen" @click.self="close">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3><slot name="header">Title</slot></h3>
+        </div>
+        <div class="modal-body">
+          <slot name="body">Body content goes here.</slot>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" @click="close">Batal</button>
+          <button class="btn btn-danger" @click="confirm">Ya, Hapus Data</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Template: Stock Table & Filter -->
+  <template id="tpl-stock-table">
+    <div>
+      <!-- Bagian Filters -->
+      <div class="filter-container">
+        <div class="filter-group">
+          <strong>Filter:</strong>
+          <!-- UPBJJ Selector -->
+          <select v-model="selectedUpbjj">
+            <option value="">Pilih UPBJJ</option>
+            <option v-for="(u, i) in upbjjList" :key="'u'+i" :value="u">{{ u }}</option>
+          </select>
+
+          <!-- Kategori Selector (Dependent pada UPBJJ) -->
+          <select v-model="selectedKategori" :disabled="!selectedUpbjj">
+            <option value="">Semua Kategori</option>
+            <option v-for="(k, i) in kategoriListFiltered" :key="'k'+i" :value="k">{{ k }}</option>
+          </select>
+          
+          <!-- Sorting -->
+          <select v-model="sortBy">
+            <option value="">Urutkan Berdasarkan</option>
+            <option value="judul">Judul (A-Z)</option>
+            <option value="qty">Jumlah Stok</option>
+            <option value="harga">Harga</option>
+          </select>
+
+          <button @click="resetFilter" title="Reset Filters" class="btn btn-secondary btn-sm">
+            <i class="fa fa-refresh"></i> Reset
+          </button>
+        </div>
+        
+        <div class="filter-group">
+           <label style="font-size: 13px; cursor: pointer;">
+             <input type="checkbox" v-model="isSafetyAlert" /> Tampilkan stok kritis (Menipis / Kosong)
+           </label>
+        </div>
+      </div>
+
+      <!-- Add / Edit Inline Template -->
+      <div class="card" style="background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2);">
+        <h3 v-text="isEditing ? 'Ubah Data Bahan Ajar' : 'Tambah Data Bahan Ajar Baru'" style="margin-bottom: 15px; font-size: 16px;"></h3>
+        <!-- Tekan enter pada form akan otomatis men-submit (keyup.enter.prevent / enter key handling pada input/forms) -->
+        <form @submit.prevent="saveData" class="form-grid">
+          <input type="text" v-model="formItem.kode" placeholder="Kode BA (mis. EKMA123)" :disabled="isEditing" required>
+          <input type="text" v-model="formItem.judul" placeholder="Judul Buku / BA" required>
+          <select v-model="formItem.kategori" required>
+            <option value="" disabled>Pilih Kategori</option>
+            <option v-for="k in kategoriList" :key="k" :value="k">{{ k }}</option>
+          </select>
+          <select v-model="formItem.upbjj" required>
+            <option value="" disabled>Pilih UPBJJ Alokasi</option>
+            <option v-for="u in upbjjList" :key="u" :value="u">{{ u }}</option>
+          </select>
+          <input type="text" v-model="formItem.lokasiRak" placeholder="Lokasi Rak (mis. R1-A)">
+          <input type="number" v-model.number="formItem.harga" placeholder="Harga (Rp)" min="0">
+          <input type="number" v-model.number="formItem.qty" placeholder="Qty Stok (Buah)" min="0" required>
+          <input type="text" v-model="formItem.catatanHTML" placeholder="Catatan Tambahan (Boleh mengandung HTML)">
+          
+          <div style="grid-column: 1 / -1; display:flex; gap:10px;">
+             <button type="submit" class="btn btn-primary"><i class="fa fa-save"></i> Simpan Data (Enter)</button>
+             <button type="button" class="btn btn-secondary" v-if="isEditing" @click="startAdd"><i class="fa fa-times"></i> Batal Edit</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Table Section -->
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Kode</th>
+              <th>Judul</th>
+              <th>Kategori</th>
+              <th>UPBJJ</th>
+              <th>Lokasi</th>
+              <th>Harga</th>
+              <th>Qty Stok</th>
+              <th>Status</th>
+              <th>Catatan</th>
+              <th style="min-width: 90px; text-align:center;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="filteredData.length === 0">
+              <td colspan="10" style="text-align:center; padding: 20px;">Data tidak ditemukan (Filter mungkin terlalu spesifik)</td>
+            </tr>
+            <tr v-for="item in filteredData" :key="item.kode">
+              <td v-text="item.kode"></td>
+              <td v-text="item.judul"></td>
+              <td v-text="item.kategori"></td>
+              <td v-text="item.upbjj"></td>
+              <td v-text="item.lokasiRak"></td>
+              <!-- Formatter Method mapping -->
+              <td v-text="formatRupiah(item.harga)"></td>
+              <td v-text="formatQty(item.qty)"></td>
+              
+              <!-- Child Component Badge Injection -->
+              <td class="status-cell">
+                <status-badge :qty="item.qty" :safety="item.safety"></status-badge>
+                <!-- Tooltip untuk Catatan HTML -->
+                <div class="tooltip" v-if="item.catatanHTML" v-html="item.catatanHTML"></div>
+              </td>
+              
+              <td v-html="item.catatanHTML"></td>
+              <td style="text-align: center;">
+                <button class="btn btn-sm btn-secondary" style="margin-right: 5px;" @click="startEdit(item)" title="Ubah">
+                  <i class="fa fa-pencil"></i>
+                </button>
+                <button class="btn btn-sm btn-danger" @click="deleteItem(item)" title="Hapus">
+                  <i class="fa fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </template>
+
+  <!-- Template: Tracking DO -->
+  <template id="tpl-do-tracking">
+    <div>
+      <div class="filter-container">
+        <!-- Pencarian berdasar No DO / NIM menggunakan Enter / Esc -->
+        <input 
+          type="text" 
+          v-model="searchQuery" 
+          @keyup="onSearchKeyup"
+          placeholder="Cari No. DO atau NIM (Lalu tekan Enter)" 
+          style="width: 100%; max-width: 400px; font-size: 15px;"
+        />
+        <button class="btn btn-secondary btn-sm" @click="clearSearch" title="Hapus Pencarian (Esc)"><i class="fa fa-times"></i> Bersihkan</button>
+      </div>
+
+      <div v-if="!activeTrackingResult" style="padding: 30px; text-align: center; color: var(--text-light); border: 1px dashed var(--glass-border); border-radius: var(--border-radius);">
+        <i class="fa fa-search" style="font-size: 24px; margin-bottom:10px;"></i>
+        <p>Silakan gunakan kotak pencarian di atas untuk melacak pesanan.</p>
+      </div>
+
+      <!-- Detail Hasil Tracking -->
+      <div v-else class="form-grid" style="align-items: start; margin-top:20px;">
+        <div class="card" style="margin-bottom:0;">
+          <h3 style="margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom:10px;">Ringkasan Pesanan</h3>
+          <p><strong>Nomor DO:</strong> {{ activeTrackingResult.nomorDO || searchQuery.trim().toUpperCase() }}</p>
+          <p><strong>NIM Mahasiswa:</strong> {{ activeTrackingResult.nim }}</p>
+          <p><strong>Nama Lengkap:</strong> {{ activeTrackingResult.nama }}</p>
+          <p><strong>Total Bayar:</strong> {{ formatRupiah(activeTrackingResult.total) }}</p>
+          <br>
+          <p><strong>Ekspedisi:</strong> {{ activeTrackingResult.ekspedisi }}</p>
+          <p><strong>Tanggal Kirim:</strong> {{ activeTrackingResult.tanggalKirim }}</p>
+          <p><strong>Status Saat Ini:</strong> <span class="badge success">{{ activeTrackingResult.status }}</span></p>
+        </div>
+
+        <div class="card" style="margin-bottom:0; background: rgba(34, 197, 94, 0.05);">
+           <h3 style="margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom:10px;">Riwayat Perjalanan / Progress</h3>
+           
+           <div style="display:flex; gap:10px; margin-bottom:15px;">
+             <input type="text" v-model="newStatus" placeholder="Input Update Perjalanan Baru..." @keyup.enter="addProgress" style="flex:1;">
+             <button class="btn btn-primary" @click="addProgress"><i class="fa fa-plus"></i></button>
+           </div>
+
+           <ul class="timeline">
+             <li v-for="(log, i) in activeTrackingResult.perjalanan" :key="i">
+               <div class="timeline-time">{{ log.waktu }}</div>
+               <div class="timeline-text">{{ log.keterangan }}</div>
+             </li>
+           </ul>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Template: Formulir DO Baru -->
+  <template id="tpl-order-form">
+    <form @submit.prevent="submitOrder">
+      <div class="form-group">
+        <label>Kode Nomor DO (Otomatis):</label>
+        <input type="text" v-model="newDO.nomorDO" disabled style="background:#f1f5f9; font-weight:bold;">
+      </div>
+      
+      <div class="form-group">
+        <label>NIM Mahasiswa:</label>
+        <input type="text" v-model="newDO.nim" required placeholder="Contoh: 0418382...">
+      </div>
+
+      <div class="form-group">
+        <label>Nama Mahasiswa:</label>
+        <input type="text" v-model="newDO.nama" required placeholder="Nama Lengkap">
+      </div>
+
+      <div class="form-group">
+        <label>Tanggal Jadwal Kirim:</label>
+        <input type="date" v-model="newDO.tanggalKirim" required>
+      </div>
+
+      <div class="form-group">
+        <label>Pilihan Layanan Ekspedisi:</label>
+        <select v-model="newDO.ekspedisi" required>
+          <option value="" disabled>Pilih Ekspedisi</option>
+          <option v-for="exp in pengirimanList" :key="exp.kode" :value="exp.nama">{{ exp.nama }}</option>
+        </select>
+      </div>
+
+      <!-- Watcher di instance ini akan otomatis mengubah Total Harga -->
+      <div class="form-group">
+        <label>Paket Bahan Ajar:</label>
+        <select v-model="newDO.paket" required>
+          <option value="" disabled>Pilih Paket</option>
+          <option v-for="p in paketList" :key="p.kode" :value="p.kode">{{ p.kode }} - {{ p.nama }}</option>
+        </select>
+      </div>
+
+      <!-- Info Paket Dinamis -->
+      <div v-if="selectedPaketObj" style="margin-bottom: 20px; padding: 15px; border-radius:8px; border:1px solid rgba(0,0,0,0.1); background:#fafafa;">
+        <h4 style="font-size:14px; margin-bottom:8px;">Isi Konsolidasi Paket ({{ selectedPaketObj.kode }}):</h4>
+        <ul style="font-size:13px; margin-left: 20px; color: var(--text-light);">
+          <li v-for="isi in selectedPaketObj.isi" :key="isi">{{ isi }}</li>
+        </ul>
+      </div>
+
+      <div class="form-group">
+        <label>Total Estimasi Biaya (Rp):</label>
+        <div style="font-size: 20px; font-weight:700; color:var(--primary-color);">
+          {{ formatRupiah(newDO.total) }}
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; margin-top:10px;">
+         <i class="fa fa-plane"></i> Daftarkan DO Baru
+      </button>
+    </form>
+  </template>
+
+
+  <!-- Urutan penting untuk inisialisasi -->
+  <script src="js/services/api.js"></script>
+  <script src="js/components/login-form.js"></script>
+  <script src="js/components/app-dashboard.js"></script>
+  <script src="js/components/status-badge.js"></script>
+  <script src="js/components/app-modal.js"></script>
+  <script src="js/components/stock-table.js"></script>
+  <script src="js/components/do-tracking.js"></script>
+  <script src="js/components/order-form.js"></script>
+  <script src="js/app.js"></script>
+  
+  <script>
+    app.mount('#app');
+  </script>
+</body>
+</html>
